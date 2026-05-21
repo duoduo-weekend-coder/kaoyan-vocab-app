@@ -108,7 +108,9 @@ export async function loadAllLearnedWords(): Promise<AllLearnedWords> {
 export async function saveAllLearnedWords(data: AllLearnedWords): Promise<void> {
   try {
     await AsyncStorage.setItem(ALL_LEARNED_KEY, JSON.stringify(data));
-  } catch {}
+  } catch {
+    // silently fail — UI shows optimistic state
+  }
 }
 
 export async function loadCheckInHistory(): Promise<CheckInHistory> {
@@ -123,5 +125,7 @@ export async function loadCheckInHistory(): Promise<CheckInHistory> {
 export async function saveCheckInHistory(history: CheckInHistory): Promise<void> {
   try {
     await AsyncStorage.setItem(CHECKIN_KEY, JSON.stringify(history));
-  } catch {}
+  } catch {
+    // silently fail — UI shows optimistic state
+  }
 }

@@ -10,22 +10,11 @@ import { useShallow } from 'zustand/react/shallow';
 import { useVocabStore } from '../src/store/useVocabStore';
 import { colors, spacing, radius, typography } from '../src/theme';
 import type { CheckInRecord } from '../src/types';
+import { formatDateKey, getDaysInMonth, getFirstWeekday } from '../src/utils/date';
 
 const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日'];
 const MONTH_NAMES = ['一月','二月','三月','四月','五月','六月',
                      '七月','八月','九月','十月','十一月','十二月'];
-
-function dateKey(year: number, month: number, day: number): string {
-  return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-}
-
-function getDaysInMonth(year: number, month: number): number {
-  return new Date(year, month + 1, 0).getDate();
-}
-
-function getFirstWeekday(year: number, month: number): number {
-  return (new Date(year, month, 1).getDay() + 6) % 7; // 0 = Monday
-}
 
 export default function CalendarScreen() {
   const router = useRouter();
@@ -39,7 +28,7 @@ export default function CalendarScreen() {
 
   const daysInMonth = getDaysInMonth(viewYear, viewMonth);
   const firstWeekday = getFirstWeekday(viewYear, viewMonth);
-  const todayKey = dateKey(today.getFullYear(), today.getMonth(), today.getDate());
+  const todayKey = formatDateKey(today.getFullYear(), today.getMonth(), today.getDate());
 
   const cells: (number | null)[] = [
     ...Array(firstWeekday).fill(null),
@@ -102,7 +91,7 @@ export default function CalendarScreen() {
         <View style={styles.grid}>
           {cells.map((day, i) => {
             if (day === null) return <View key={`e-${i}`} style={styles.cell} />;
-            const key = dateKey(viewYear, viewMonth, day);
+            const key = formatDateKey(viewYear, viewMonth, day);
             const record = checkInMap[key];
             const isToday = key === todayKey;
             const isFuture = new Date(viewYear, viewMonth, day) > today;

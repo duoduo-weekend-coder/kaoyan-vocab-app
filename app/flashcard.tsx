@@ -11,6 +11,7 @@ import { useVocabStore } from '../src/store/useVocabStore';
 import { localLookup } from '../src/services/localLookup';
 import { colors, spacing, radius, typography } from '../src/theme';
 import type { WordCard } from '../src/types';
+import { STRATEGY_LABELS } from '../src/types';
 
 const THINK_SECONDS = 5;
 const { width: SCREEN_W } = Dimensions.get('window');
@@ -58,7 +59,7 @@ function FlipCard({
     <TouchableOpacity activeOpacity={0.95} onPress={onFlip} style={styles.cardTouchable}>
       {/* Front */}
       <Animated.View
-        style={[styles.card, styles.cardFront, { transform: [{ rotateY: frontRotate }] }]}
+        style={[styles.card, styles.cardFront, { transform: [{ perspective: 1000 }, { rotateY: frontRotate }] }]}
       >
         {/* Timer bar */}
         <View style={styles.timerTrack}>
@@ -76,7 +77,7 @@ function FlipCard({
 
       {/* Back */}
       <Animated.View
-        style={[styles.card, styles.cardBack, { transform: [{ rotateY: backRotate }] }]}
+        style={[styles.card, styles.cardBack, { transform: [{ perspective: 1000 }, { rotateY: backRotate }] }]}
       >
         <View style={styles.cardBody}>
           <Text style={styles.cardWordSmall}>{card.word}</Text>
@@ -84,7 +85,7 @@ function FlipCard({
           <Text style={styles.cardMeaning}>{card.chinese_meaning}</Text>
           <Text style={styles.cardMnemonic}>{card.mnemonic}</Text>
           <View style={styles.strategyBadge}>
-            <Text style={styles.strategyBadgeText}>{card.primary_strategy}</Text>
+            <Text style={styles.strategyBadgeText}>{STRATEGY_LABELS[card.primary_strategy]}</Text>
           </View>
         </View>
       </Animated.View>
@@ -101,17 +102,13 @@ export default function FlashcardScreen() {
     useShallow((s) => ({ allLearnedWords: s.allLearnedWords, cardCache: s.cardCache }))
   );
 
-  // Build initial deck from learning words
-  const initialDeck = useRef<WordCard[]>([]);
-  if (initialDeck.current.length === 0) {
+  const [deck, setDeck] = useState<WordCard[]>(() => {
     const cards = Object.entries(allLearnedWords)
       .filter(([, v]) => v.reviewState === 'learning')
       .map(([id]) => localLookup(id) ?? (cardCache[id] ?? null))
       .filter((c): c is WordCard => c !== null);
-    initialDeck.current = shuffle(cards);
-  }
-
-  const [deck, setDeck]           = useState<WordCard[]>(initialDeck.current);
+    return shuffle(cards);
+  });
   const [index, setIndex]         = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(THINK_SECONDS);
@@ -149,7 +146,7 @@ export default function FlashcardScreen() {
     }, 1000);
 
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
-  }, [index, done, deck.length]);
+  }, [index, done, deck.length, flipToBack]);
 
   const advance = (gotIt: boolean) => {
     const currentCard = deck[index];

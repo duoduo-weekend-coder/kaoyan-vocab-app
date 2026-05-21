@@ -12,22 +12,12 @@ import { useVocabStore } from '../../src/store/useVocabStore';
 import { WordListItem } from '../../src/components/WordListItem';
 import { colors, spacing, radius, typography } from '../../src/theme';
 import { STRATEGY_LABELS, STRATEGY_COLORS, MemoryStrategy, TOTAL_KAOYAN_WORDS } from '../../src/types';
+import { formatDateKey, getMonthInfo } from '../../src/utils/date';
 
 const CHECKIN_EMOJIS = ['😊', '🔥', '😴', '💪', '😤'];
 
 function todayKey(): string {
   return new Date().toISOString().slice(0, 10);
-}
-
-// Returns { year, month (0-based), daysInMonth, firstWeekday (0=Mon), todayDate }
-function getMonthInfo() {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = now.getMonth();
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const firstDay = new Date(year, month, 1).getDay();
-  const firstWeekday = (firstDay + 6) % 7; // 0 = Monday
-  return { year, month, daysInMonth, firstWeekday, todayDate: now.getDate() };
 }
 
 export default function TodayScreen() {
@@ -105,10 +95,6 @@ export default function TodayScreen() {
     if (!result.canceled) {
       checkIn({ photoUri: result.assets[0].uri });
     }
-  };
-
-  const getCellKey = (y: number, m: number, day: number): string => {
-    return `${y}-${String(m + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   };
 
   return (
@@ -198,7 +184,7 @@ export default function TodayScreen() {
               <View style={styles.calGrid}>
                 {calendarCells.slice(-21).map((day, i) => {
                   if (day === null) return <View key={`e-${i}`} style={styles.calCell} />;
-                  const dateKey = getCellKey(year, month, day);
+                  const dateKey = formatDateKey(year, month, day);
                   const record = checkInMap[dateKey];
                   const isToday = day === todayDate;
                   return (

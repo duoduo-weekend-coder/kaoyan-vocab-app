@@ -2,26 +2,19 @@
 import React, { useState, useMemo } from 'react';
 import {
   View, Text, StyleSheet, FlatList,
-  TouchableOpacity, Image, Alert, ScrollView,
+  TouchableOpacity, ScrollView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import * as ImagePicker from 'expo-image-picker';
 import { useShallow } from 'zustand/react/shallow';
 import { useVocabStore } from '../../src/store/useVocabStore';
 import { WordListItem } from '../../src/components/WordListItem';
 import { colors, spacing, radius, typography } from '../../src/theme';
-import { STRATEGY_LABELS, STRATEGY_COLORS, MemoryStrategy, TOTAL_KAOYAN_WORDS, StudyMode } from '../../src/types';
-import { formatDateKey, getMonthInfo } from '../../src/utils/date';
+import { STRATEGY_LABELS, STRATEGY_COLORS, MemoryStrategy, StudyMode } from '../../src/types';
 import { localLookup } from '../../src/services/localLookup';
 import { getAllWordIds, getWordsByLetter, getAvailableLetters } from '../../src/services/wordList';
 
-const CHECKIN_EMOJIS = ['😊', '🔥', '😴', '💪', '😤'];
 const PAGE_SIZE = 40;
-
-function todayKey(): string {
-  return new Date().toISOString().slice(0, 10);
-}
 
 function getRecommendedIds(mode: StudyMode, learnedSet: Set<string>): string[] {
   const base = mode.type === 'letter' && mode.letter
@@ -32,27 +25,20 @@ function getRecommendedIds(mode: StudyMode, learnedSet: Set<string>): string[] {
 
 export default function TodayScreen() {
   const router = useRouter();
-  const [pickingEmoji, setPickingEmoji] = useState(false);
   const [showCount, setShowCount] = useState(PAGE_SIZE);
 
   const {
     todayStats,
     dailyGoal,
     allLearnedWords,
-    checkInHistory,
-    streak,
     studyMode,
-    checkIn,
     setStudyMode,
   } = useVocabStore(
     useShallow((s) => ({
       todayStats: s.todayStats,
       dailyGoal: s.dailyGoal,
       allLearnedWords: s.allLearnedWords,
-      checkInHistory: s.checkInHistory,
-      streak: s.streak,
       studyMode: s.studyMode,
-      checkIn: s.checkIn,
       setStudyMode: s.setStudyMode,
     }))
   );
@@ -60,11 +46,6 @@ export default function TodayScreen() {
   const words = todayStats.learnedWords;
 
   // Derived stats
-  const totalLearned = Object.keys(allLearnedWords).length;
-  const masteredCount = Object.values(allLearnedWords).filter(
-    (e) => e.reviewState === 'mastered'
-  ).length;
-  const remaining = TOTAL_KAOYAN_WORDS - masteredCount;
   const learningCount = Object.values(allLearnedWords).filter(
     (e) => e.reviewState === 'learning'
   ).length;
@@ -83,47 +64,12 @@ export default function TodayScreen() {
   // Available letters
   const letters = useMemo(() => getAvailableLetters(), []);
 
-  // Check-in state
-  const todayCheckIn = checkInHistory.find((r) => r.date === todayKey());
-  const checkedIn = !!todayCheckIn;
-
-  // Calendar helpers
-  const { year, month, daysInMonth, firstWeekday, todayDate } = getMonthInfo();
-  const checkInMap = Object.fromEntries(checkInHistory.map((r) => [r.date, r]));
-
-  const calendarCells: (number | null)[] = [
-    ...Array(firstWeekday).fill(null),
-    ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
-  ];
-
   const strategyCount = words.reduce<Record<string, number>>((acc, lw) => {
     const s = lw.card.primary_strategy;
     acc[s] = (acc[s] || 0) + 1;
     return acc;
   }, {});
   const topStrategy = Object.entries(strategyCount).sort((a, b) => b[1] - a[1])[0];
-
-  const handleEmojiCheckin = (emoji: string) => {
-    checkIn({ emoji });
-    setPickingEmoji(false);
-  };
-
-  const handlePhotoCheckin = async () => {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert('需要权限', '请在设置中允许访问相册');
-      return;
-    }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.8,
-    });
-    if (!result.canceled) {
-      checkIn({ photoUri: result.assets[0].uri });
-    }
-  };
 
   const selectLetter = (letter: string) => {
     setStudyMode({ type: 'letter', letter });
@@ -142,110 +88,6 @@ export default function TodayScreen() {
 
   const renderHeader = () => (
     <View style={styles.header}>
-
-      {/* ── Growth stats strip ── */}
-      <View style={styles.growthStrip}>
-        <View style={styles.growthCell}>
-          <Text style={[styles.growthVal, { color: colors.primary }]}>{totalLearned}</Text>
-          <Text style={styles.growthLabel}>累计已学词</Text>
-        </View>
-        <View style={[styles.growthCell, styles.growthCellBorder]}>
-          <Text style={[styles.growthVal, { color: colors.success }]}>🔥 {streak}天</Text>
-          <Text style={styles.growthLabel}>连续打卡</Text>
-        </View>
-        <View style={styles.growthCell}>
-          <Text style={[styles.growthVal, { color: colors.warning }]}>{remaining.toLocaleString()}</Text>
-          <Text style={styles.growthLabel}>待学词汇</Text>
-        </View>
-      </View>
-
-      {/* ── Daily check-in ── */}
-      {checkedIn ? (
-        <View style={styles.checkedInBar}>
-          {todayCheckIn.photoUri ? (
-            <Image source={{ uri: todayCheckIn.photoUri }} style={styles.checkinPhoto} />
-          ) : (
-            <Text style={styles.checkinEmojiBig}>{todayCheckIn.emoji}</Text>
-          )}
-          <View style={styles.checkedInText}>
-            <Text style={styles.checkedInTitle}>今日已打卡 ✓</Text>
-            <Text style={styles.checkedInSub}>明天继续加油！</Text>
-          </View>
-        </View>
-      ) : (
-        <View style={styles.checkinBar}>
-          <View>
-            <Text style={styles.checkinTitle}>今日打卡</Text>
-            <Text style={styles.checkinSub}>今天心情怎么样？</Text>
-          </View>
-          {pickingEmoji ? (
-            <View style={styles.emojiRow}>
-              {CHECKIN_EMOJIS.map((e) => (
-                <TouchableOpacity key={e} onPress={() => handleEmojiCheckin(e)}>
-                  <Text style={styles.emojiBtn}>{e}</Text>
-                </TouchableOpacity>
-              ))}
-              <TouchableOpacity onPress={handlePhotoCheckin}>
-                <Text style={styles.emojiBtn}>📷</Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <TouchableOpacity
-              style={styles.checkinCta}
-              onPress={() => setPickingEmoji(true)}
-            >
-              <Text style={styles.checkinCtaText}>选心情 →</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-      )}
-
-      {/* ── Monthly calendar thumbnail ── */}
-      <View style={styles.calCard}>
-        <View style={styles.calHeader}>
-          <Text style={styles.calTitle}>
-            {year}年{month + 1}月
-          </Text>
-          <TouchableOpacity onPress={() => router.push('/calendar')}>
-            <Text style={styles.calLink}>查看完整月历 →</Text>
-          </TouchableOpacity>
-        </View>
-        {/* Weekday labels */}
-        <View style={styles.calGrid}>
-          {['一','二','三','四','五','六','日'].map((d) => (
-            <Text key={d} style={styles.calDayLabel}>{d}</Text>
-          ))}
-        </View>
-        {/* Day cells — last 3 rows only (21 cells from the end) */}
-        <View style={styles.calGrid}>
-          {calendarCells.slice(-21).map((day, i) => {
-            if (day === null) return <View key={`e-${i}`} style={styles.calCell} />;
-            const dateKey = formatDateKey(year, month, day);
-            const record = checkInMap[dateKey];
-            const isToday = day === todayDate;
-            return (
-              <View
-                key={dateKey}
-                style={[
-                  styles.calCell,
-                  isToday && styles.calCellToday,
-                  !isToday && record && styles.calCellDone,
-                ]}
-              >
-                {record?.emoji ? (
-                  <Text style={styles.calEmoji}>{record.emoji}</Text>
-                ) : record?.photoUri ? (
-                  <Text style={styles.calEmoji}>📷</Text>
-                ) : (
-                  <Text style={[styles.calDayNum, isToday && styles.calDayNumToday]}>
-                    {day}
-                  </Text>
-                )}
-              </View>
-            );
-          })}
-        </View>
-      </View>
 
       {/* ── Flashcard entry ── */}
       {learningCount >= 1 && (
@@ -528,86 +370,6 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.lg, gap: spacing.sm, paddingBottom: spacing.xxl },
   header: { gap: spacing.md, marginBottom: spacing.md },
-
-  // Growth strip
-  growthStrip: {
-    flexDirection: 'row',
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    overflow: 'hidden',
-  },
-  growthCell: { flex: 1, paddingVertical: spacing.md, alignItems: 'center', gap: 2 },
-  growthCellBorder: { borderLeftWidth: 1, borderRightWidth: 1, borderColor: colors.border },
-  growthVal: { ...typography.titleMd },
-  growthLabel: { ...typography.caption, color: colors.text.tertiary },
-
-  // Check-in bar (unchecked)
-  checkinBar: {
-    backgroundColor: colors.primary,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  checkinTitle: { ...typography.titleSm, color: colors.text.inverse },
-  checkinSub: { ...typography.caption, color: 'rgba(255,255,255,0.75)', marginTop: 2 },
-  emojiRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
-  emojiBtn: { fontSize: 24 },
-  checkinCta: {
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    borderRadius: radius.full,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-  },
-  checkinCtaText: { ...typography.captionBold, color: colors.text.inverse },
-
-  // Check-in bar (checked)
-  checkedInBar: {
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  checkinEmojiBig: { fontSize: 32 },
-  checkinPhoto: { width: 40, height: 40, borderRadius: radius.sm },
-  checkedInText: { flex: 1 },
-  checkedInTitle: { ...typography.titleSm, color: colors.success },
-  checkedInSub: { ...typography.caption, color: colors.text.tertiary, marginTop: 2 },
-
-  // Calendar
-  calCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: spacing.sm,
-  },
-  calHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  calTitle: { ...typography.titleSm, color: colors.text.primary },
-  calLink: { ...typography.caption, color: colors.primary },
-  calGrid: { flexDirection: 'row', flexWrap: 'wrap' },
-  calDayLabel: {
-    width: '14.28%', textAlign: 'center',
-    ...typography.caption, color: colors.text.tertiary, marginBottom: 4,
-  },
-  calCell: {
-    width: '14.28%', aspectRatio: 1,
-    alignItems: 'center', justifyContent: 'center',
-    borderRadius: 999, marginVertical: 1,
-  },
-  calCellToday: { backgroundColor: colors.success },
-  calCellDone: { backgroundColor: colors.primaryLight },
-  calEmoji: { fontSize: 14 },
-  calDayNum: { ...typography.caption, color: colors.text.tertiary },
-  calDayNumToday: { color: colors.text.inverse, fontWeight: '700' },
 
   // Flashcard entry
   flashcardBtn: {

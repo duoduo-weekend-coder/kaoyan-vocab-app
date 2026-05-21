@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AllLearnedWords, CheckInHistory, DailyStats, WordCard } from '../types';
+import { AllLearnedWords, CheckInHistory, DailyStats, StudyMode, WordCard } from '../types';
 
 const STATS_KEY       = 'kaoyan:daily_stats';
 const GOAL_KEY        = 'kaoyan:daily_goal';
@@ -127,5 +127,28 @@ export async function saveCheckInHistory(history: CheckInHistory): Promise<void>
     await AsyncStorage.setItem(CHECKIN_KEY, JSON.stringify(history));
   } catch {
     // silently fail — UI shows optimistic state
+  }
+}
+
+const STUDY_MODE_KEY = 'kaoyan:study_mode';
+
+export async function loadStudyMode(): Promise<StudyMode | null> {
+  try {
+    const raw = await AsyncStorage.getItem(STUDY_MODE_KEY);
+    return raw ? (JSON.parse(raw) as StudyMode) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveStudyMode(mode: StudyMode | null): Promise<void> {
+  try {
+    if (mode === null) {
+      await AsyncStorage.removeItem(STUDY_MODE_KEY);
+    } else {
+      await AsyncStorage.setItem(STUDY_MODE_KEY, JSON.stringify(mode));
+    }
+  } catch {
+    // silently fail
   }
 }

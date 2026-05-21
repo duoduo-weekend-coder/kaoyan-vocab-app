@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import {
   WordCard, LearnedWord, DailyStats, DailyPassage,
   AllLearnedWords, CheckInHistory, CheckInRecord,
-  DEFAULT_DAILY_GOAL, ReviewState, isValidCard,
+  DEFAULT_DAILY_GOAL, ReviewState, StudyMode, isValidCard,
 } from '../types';
 import { getAIService } from '../services/aiProvider';
 import { localLookup } from '../services/localLookup';
@@ -14,6 +14,7 @@ import {
   loadCardCache, saveCardCache,
   loadAllLearnedWords, saveAllLearnedWords,
   loadCheckInHistory, saveCheckInHistory,
+  loadStudyMode, saveStudyMode,
 } from '../services/storage';
 
 interface VocabState {
@@ -23,6 +24,7 @@ interface VocabState {
   cardCache: Record<string, WordCard>;
   allLearnedWords: AllLearnedWords;
   checkInHistory: CheckInHistory;
+  studyMode: StudyMode | null;
 
   streak: number;
   longestStreak: number;
@@ -36,6 +38,7 @@ interface VocabState {
 
   hydrate: () => Promise<void>;
   setDailyGoal: (goal: number) => Promise<void>;
+  setStudyMode: (mode: StudyMode | null) => Promise<void>;
   lookupWord: (word: string) => Promise<void>;
   clearCurrentCard: () => void;
   learnWord: (card: WordCard) => void;
@@ -71,6 +74,7 @@ export const useVocabStore = create<VocabState>((set, get) => ({
   cardCache: {},
   allLearnedWords: {},
   checkInHistory: [],
+  studyMode: null,
   streak: 0,
   longestStreak: 0,
   streakLastDate: '',
@@ -81,7 +85,7 @@ export const useVocabStore = create<VocabState>((set, get) => ({
   passageLoading: false,
 
   hydrate: async () => {
-    const [saved, savedGoal, savedStreak, persistedCache, allLearned, checkIns] =
+    const [saved, savedGoal, savedStreak, persistedCache, allLearned, checkIns, studyModeData] =
       await Promise.all([
         loadTodayStats(),
         loadDailyGoal(),
@@ -89,17 +93,31 @@ export const useVocabStore = create<VocabState>((set, get) => ({
         loadCardCache(),
         loadAllLearnedWords(),
         loadCheckInHistory(),
+        loadStudyMode(),
       ]);
     const stats = saved && saved.date === todayDateKey() ? saved : freshStats();
     const goal = savedGoal ?? DEFAULT_DAILY_GOAL;
     const cardCache: Record<string, WordCard> = { ...(persistedCache ?? {}) };
     for (const lw of stats.learnedWords) cardCache[lw.card.id] = lw.card;
+
+    // Backfill: words learned before allLearnedWords was introduced won't be in allLearned yet
+    let nextAllLearned = { ...allLearned };
+    let backfilled = false;
+    for (const lw of stats.learnedWords) {
+      if (!nextAllLearned[lw.card.id]) {
+        nextAllLearned[lw.card.id] = { reviewState: lw.reviewState ?? 'learning', learnedAt: lw.learnedAt };
+        backfilled = true;
+      }
+    }
+    if (backfilled) saveAllLearnedWords(nextAllLearned);
+
     set({
       todayStats: stats,
       dailyGoal: goal,
       cardCache,
-      allLearnedWords: allLearned,
+      allLearnedWords: nextAllLearned,
       checkInHistory: checkIns,
+      studyMode: studyModeData,
       streak: savedStreak?.current ?? 0,
       longestStreak: savedStreak?.longest ?? 0,
       streakLastDate: savedStreak?.lastDate ?? '',
@@ -110,6 +128,11 @@ export const useVocabStore = create<VocabState>((set, get) => ({
   setDailyGoal: async (goal: number) => {
     set({ dailyGoal: goal });
     await saveDailyGoal(goal);
+  },
+
+  setStudyMode: async (mode: StudyMode | null) => {
+    set({ studyMode: mode });
+    await saveStudyMode(mode);
   },
 
   lookupWord: async (word: string) => {

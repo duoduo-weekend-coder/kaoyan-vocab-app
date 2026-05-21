@@ -60,6 +60,12 @@ export interface CheckInRecord {
 }
 export type CheckInHistory = CheckInRecord[];
 
+export type StudyModeType = 'letter' | 'sequential';
+export interface StudyMode {
+  type: StudyModeType;
+  letter?: string; // set when type === 'letter'
+}
+
 export const DEFAULT_DAILY_GOAL = 20;
 export const TOTAL_KAOYAN_WORDS = 9602;
 

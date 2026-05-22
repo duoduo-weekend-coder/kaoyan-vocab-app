@@ -136,6 +136,7 @@ export default function HomeScreen() {
         <View style={styles.header}>
           <View style={styles.headerLeft}>
             <Text style={styles.greeting}>AI小助记</Text>
+            <Text style={styles.greetingSub}>考研英语包</Text>
             <Text style={styles.date}>{new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' })}</Text>
           </View>
           <TouchableOpacity
@@ -463,6 +464,7 @@ const styles = StyleSheet.create({
   },
   headerLeft: { flex: 1 },
   greeting: { ...typography.displayMd, color: colors.text.primary },
+  greetingSub: { ...typography.caption, color: colors.text.tertiary, marginTop: 2, letterSpacing: 0.5 },
   date: { ...typography.bodyMd, color: colors.text.tertiary, marginTop: spacing.xs },
 
   // Growth strip

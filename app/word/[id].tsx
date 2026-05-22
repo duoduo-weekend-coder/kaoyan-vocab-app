@@ -1,8 +1,9 @@
 // app/word/[id].tsx
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useMemo } from 'react';
 import {
   View, Text, StyleSheet, ScrollView,
   TouchableOpacity, ActivityIndicator,
+  PanResponder, Animated,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,6 +11,7 @@ import { useVocabStore } from '../../src/store/useVocabStore';
 import { MnemonicCard } from '../../src/components/MnemonicCard';
 import { colors, spacing, radius, typography } from '../../src/theme';
 import { ReviewState, isValidCard } from '../../src/types';
+import { getAllWordIds, getWordsByLetter } from '../../src/services/wordList';
 
 const REVIEW_STATES: { state: ReviewState; label: string; color: string }[] = [
   { state: 'learning', label: '学习中', color: colors.primary },
@@ -28,6 +30,7 @@ export default function WordDetailScreen() {
     updateReviewState,
     todayStats,
     allLearnedWords,
+    studyMode,
   } = useVocabStore();
 
   const wordId = Array.isArray(id) ? id[0] : id;
@@ -41,7 +44,6 @@ export default function WordDetailScreen() {
     ? todayStats.learnedWords.some((lw) => lw.card.id === currentCard.id && isValidCard(lw.card))
     : false;
 
-  // Look up review state from persistent allLearnedWords (covers past days too)
   const persistedEntry = wordId ? allLearnedWords[wordId] : null;
   const currentReviewState = persistedEntry?.reviewState ?? null;
 
@@ -49,16 +51,74 @@ export default function WordDetailScreen() {
     if (currentCard) learnWord(currentCard);
   };
 
+  // Ordered word list based on current study mode
+  const navIds = useMemo(() => {
+    if (studyMode?.type === 'letter' && studyMode.letter) {
+      return getWordsByLetter(studyMode.letter);
+    }
+    return getAllWordIds();
+  }, [studyMode]);
+
+  const nextWordId = useMemo(() => {
+    const idx = navIds.indexOf(wordId ?? '');
+    return idx >= 0 && idx < navIds.length - 1 ? navIds[idx + 1] : null;
+  }, [navIds, wordId]);
+
+  // Swipe gesture
+  const translateX = useRef(new Animated.Value(0)).current;
+
+  // Ref so the PanResponder closure always sees the latest nextWordId
+  const goNextRef = useRef<() => void>(() => {});
+  goNextRef.current = () => {
+    if (!nextWordId) return;
+    Animated.timing(translateX, {
+      toValue: 360,
+      duration: 160,
+      useNativeDriver: true,
+    }).start(() => {
+      translateX.setValue(0);
+      router.replace(`/word/${nextWordId}`);
+    });
+  };
+
+  const panResponder = useRef(
+    PanResponder.create({
+      // Only claim clearly horizontal gestures; leave left-edge alone (iOS back)
+      onMoveShouldSetPanResponder: (e, { dx, dy }) =>
+        e.nativeEvent.pageX > 30 &&
+        Math.abs(dx) > 20 &&
+        Math.abs(dx) > Math.abs(dy) * 1.5,
+      onPanResponderMove: (_, { dx }) => {
+        if (dx > 0) translateX.setValue(dx * 0.4); // subtle drag resistance
+      },
+      onPanResponderRelease: (_, { dx, vx }) => {
+        if (dx > 80 || (dx > 30 && vx > 0.5)) {
+          goNextRef.current();
+        } else {
+          Animated.spring(translateX, { toValue: 0, useNativeDriver: true }).start();
+        }
+      },
+      onPanResponderTerminate: () => {
+        Animated.spring(translateX, { toValue: 0, useNativeDriver: true }).start();
+      },
+    })
+  ).current;
+
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']} {...panResponder.panHandlers}>
       <View style={styles.nav}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
           <Text style={styles.backText}>‹ 返回</Text>
         </TouchableOpacity>
         <Text style={styles.navTitle}>词汇详情</Text>
-        <View style={{ width: 60 }} />
+        <View style={styles.navRight}>
+          {nextWordId && (
+            <Text style={styles.navNextHint}>右划下一个 ›</Text>
+          )}
+        </View>
       </View>
 
+      <Animated.View style={[styles.flex1, { transform: [{ translateX }] }]}>
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
@@ -121,12 +181,14 @@ export default function WordDetailScreen() {
           </View>
         )}
       </ScrollView>
+      </Animated.View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
+  flex1: { flex: 1 },
   nav: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -140,6 +202,8 @@ const styles = StyleSheet.create({
   backBtn: { width: 60 },
   backText: { ...typography.body, color: colors.primary },
   navTitle: { ...typography.titleMd, color: colors.text.primary },
+  navRight: { width: 60, alignItems: 'flex-end' },
+  navNextHint: { ...typography.caption, color: colors.text.tertiary },
   scroll: { flex: 1 },
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
   loadingBox: { alignItems: 'center', paddingVertical: spacing.xxl, gap: spacing.md },

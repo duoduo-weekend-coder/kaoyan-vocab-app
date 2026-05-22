@@ -67,7 +67,7 @@ export interface StudyMode {
 }
 
 export const DEFAULT_DAILY_GOAL = 20;
-export const TOTAL_KAOYAN_WORDS = 9602;
+export const TOTAL_KAOYAN_WORDS = 5047;
 
 export function isValidCard(card: WordCard): boolean {
   return card.chinese_meaning !== '（后端代理不可用）';

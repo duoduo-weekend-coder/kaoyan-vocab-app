@@ -135,7 +135,7 @@ export default function HomeScreen() {
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.headerLeft}>
-            <Text style={styles.greeting}>今日词汇</Text>
+            <Text style={styles.greeting}>AI小助记</Text>
             <Text style={styles.date}>{new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' })}</Text>
           </View>
           <TouchableOpacity

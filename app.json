@@ -1,8 +1,9 @@
 {
   "expo": {
-    "name": "kaoyan-vocab-app",
-    "slug": "kaoyan-vocab-app",
+    "name": "AI小助记",
+    "slug": "ai-xiao-zhu-ji",
     "version": "1.0.0",
+    "scheme": "kaoyan",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -24,7 +25,12 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
+      "bundler": "metro",
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font"
+    ]
   }
 }

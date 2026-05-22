@@ -125,7 +125,6 @@ export default function WordDetailScreen() {
         </View>
       </View>
 
-      <Animated.View style={[styles.flex1, { transform: [{ translateX }] }]}>
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
@@ -152,11 +151,13 @@ export default function WordDetailScreen() {
         )}
 
         {currentCard && !lookupLoading && (
-          <MnemonicCard
-            card={currentCard}
-            onLearn={cardIsValid ? handleLearn : undefined}
-            alreadyLearned={alreadyLearned}
-          />
+          <Animated.View style={{ transform: [{ translateX }] }}>
+            <MnemonicCard
+              card={currentCard}
+              onLearn={cardIsValid ? handleLearn : undefined}
+              alreadyLearned={alreadyLearned}
+            />
+          </Animated.View>
         )}
 
         {persistedEntry && currentCard && (
@@ -188,14 +189,12 @@ export default function WordDetailScreen() {
           </View>
         )}
       </ScrollView>
-      </Animated.View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  flex1: { flex: 1 },
   nav: {
     flexDirection: 'row',
     alignItems: 'center',

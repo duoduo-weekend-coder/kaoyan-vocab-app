@@ -51,7 +51,8 @@ interface VocabState {
 }
 
 function todayDateKey(): string {
-  return new Date().toISOString().slice(0, 10);
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 function freshStats(): DailyStats {
@@ -200,7 +201,7 @@ export const useVocabStore = create<VocabState>((set, get) => ({
     const today = todayDateKey();
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayStr = yesterday.toISOString().slice(0, 10);
+    const yesterdayStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
 
     let newStreak = streak;
     let newLongest = longestStreak;

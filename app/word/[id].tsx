@@ -64,36 +64,44 @@ export default function WordDetailScreen() {
     return idx >= 0 && idx < navIds.length - 1 ? navIds[idx + 1] : null;
   }, [navIds, wordId]);
 
+  const prevWordId = useMemo(() => {
+    const idx = navIds.indexOf(wordId ?? '');
+    return idx > 0 ? navIds[idx - 1] : null;
+  }, [navIds, wordId]);
+
   // Swipe gesture
   const translateX = useRef(new Animated.Value(0)).current;
 
-  // Ref so the PanResponder closure always sees the latest nextWordId
-  const goNextRef = useRef<() => void>(() => {});
-  goNextRef.current = () => {
-    if (!nextWordId) return;
+  // Ref keeps closure always up-to-date with latest state
+  const goToWordRef = useRef<(targetId: string | null, dir: 'next' | 'prev') => void>(() => {});
+  goToWordRef.current = (targetId: string | null, dir: 'next' | 'prev') => {
+    if (!targetId) return;
+    // Auto-mark current word as learning when swiping away
+    if (currentCard && cardIsValid) learnWord(currentCard);
     Animated.timing(translateX, {
-      toValue: 360,
+      toValue: dir === 'next' ? -360 : 360,
       duration: 160,
       useNativeDriver: true,
-    }).start(() => {
-      translateX.setValue(0);
-      router.replace(`/word/${nextWordId}`);
-    });
+    }).start(() => router.replace(`/word/${targetId}`));
   };
 
   const panResponder = useRef(
     PanResponder.create({
-      // Only claim clearly horizontal gestures; leave left-edge alone (iOS back)
+      // Only claim clearly horizontal gestures; skip left-edge (iOS back swipe)
       onMoveShouldSetPanResponder: (e, { dx, dy }) =>
         e.nativeEvent.pageX > 30 &&
         Math.abs(dx) > 20 &&
         Math.abs(dx) > Math.abs(dy) * 1.5,
       onPanResponderMove: (_, { dx }) => {
-        if (dx > 0) translateX.setValue(dx * 0.4); // subtle drag resistance
+        translateX.setValue(dx * 0.4);
       },
       onPanResponderRelease: (_, { dx, vx }) => {
-        if (dx > 80 || (dx > 30 && vx > 0.5)) {
-          goNextRef.current();
+        if (dx < -80 || (dx < -30 && vx < -0.5)) {
+          // Right-to-left → next word
+          goToWordRef.current(nextWordId, 'next');
+        } else if (dx > 80 || (dx > 30 && vx > 0.5)) {
+          // Left-to-right → previous word
+          goToWordRef.current(prevWordId, 'prev');
         } else {
           Animated.spring(translateX, { toValue: 0, useNativeDriver: true }).start();
         }
@@ -112,9 +120,8 @@ export default function WordDetailScreen() {
         </TouchableOpacity>
         <Text style={styles.navTitle}>词汇详情</Text>
         <View style={styles.navRight}>
-          {nextWordId && (
-            <Text style={styles.navNextHint}>右划下一个 ›</Text>
-          )}
+          {nextWordId && <Text style={styles.navNextHint}>左划下一个</Text>}
+          {!nextWordId && prevWordId && <Text style={styles.navNextHint}>右划上一个</Text>}
         </View>
       </View>
 

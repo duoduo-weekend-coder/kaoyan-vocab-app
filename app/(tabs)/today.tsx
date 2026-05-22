@@ -1,8 +1,8 @@
 // app/(tabs)/today.tsx
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, FlatList,
-  TouchableOpacity, ScrollView,
+  TouchableOpacity,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,59 +10,28 @@ import { useShallow } from 'zustand/react/shallow';
 import { useVocabStore } from '../../src/store/useVocabStore';
 import { WordListItem } from '../../src/components/WordListItem';
 import { colors, spacing, radius, typography } from '../../src/theme';
-import { STRATEGY_LABELS, STRATEGY_COLORS, MemoryStrategy, StudyMode } from '../../src/types';
-import { localLookup } from '../../src/services/localLookup';
-import { getAllWordIds, getWordsByLetter, getAvailableLetters } from '../../src/services/wordList';
-
-const PAGE_SIZE = 40;
-
-function getRecommendedIds(mode: StudyMode, learnedSet: Set<string>): string[] {
-  const base = mode.type === 'letter' && mode.letter
-    ? getWordsByLetter(mode.letter)
-    : getAllWordIds();
-  return base.filter((id) => !learnedSet.has(id));
-}
+import { STRATEGY_LABELS, STRATEGY_COLORS, MemoryStrategy } from '../../src/types';
 
 export default function TodayScreen() {
   const router = useRouter();
-  const [showCount, setShowCount] = useState(PAGE_SIZE);
 
   const {
     todayStats,
     dailyGoal,
     allLearnedWords,
-    studyMode,
-    setStudyMode,
   } = useVocabStore(
     useShallow((s) => ({
       todayStats: s.todayStats,
       dailyGoal: s.dailyGoal,
       allLearnedWords: s.allLearnedWords,
-      studyMode: s.studyMode,
-      setStudyMode: s.setStudyMode,
     }))
   );
 
   const words = todayStats.learnedWords;
 
-  // Derived stats
   const learningCount = Object.values(allLearnedWords).filter(
     (e) => e.reviewState === 'learning'
   ).length;
-
-  // Recommendation list
-  const learnedSet = useMemo(
-    () => new Set(Object.keys(allLearnedWords)),
-    [allLearnedWords]
-  );
-  const recIds = useMemo(
-    () => (studyMode ? getRecommendedIds(studyMode, learnedSet) : []),
-    [studyMode, learnedSet]
-  );
-  const displayedRecs = recIds.slice(0, showCount);
-
-  // Available letters
-  const letters = useMemo(() => getAvailableLetters(), []);
 
   const strategyCount = words.reduce<Record<string, number>>((acc, lw) => {
     const s = lw.card.primary_strategy;
@@ -70,21 +39,6 @@ export default function TodayScreen() {
     return acc;
   }, {});
   const topStrategy = Object.entries(strategyCount).sort((a, b) => b[1] - a[1])[0];
-
-  const selectLetter = (letter: string) => {
-    setStudyMode({ type: 'letter', letter });
-    setShowCount(PAGE_SIZE);
-  };
-
-  const selectSequential = () => {
-    setStudyMode({ type: 'sequential' });
-    setShowCount(PAGE_SIZE);
-  };
-
-  const resetMode = () => {
-    setStudyMode(null);
-    setShowCount(PAGE_SIZE);
-  };
 
   const renderHeader = () => (
     <View style={styles.header}>
@@ -120,70 +74,6 @@ export default function TodayScreen() {
           <Text style={styles.reviewBtnChevron}>›</Text>
         </TouchableOpacity>
       )}
-
-      {/* ── Study mode section ── */}
-      <View style={styles.studySection}>
-        {studyMode === null ? (
-          <ModeSelector onLetter={selectLetter} onSequential={selectSequential} letters={letters} />
-        ) : (
-          <ModeHeader
-            mode={studyMode}
-            letters={letters}
-            recCount={recIds.length}
-            onChangeLetter={selectLetter}
-            onReset={resetMode}
-          />
-        )}
-
-        {studyMode !== null && displayedRecs.length > 0 && (
-          <>
-            {displayedRecs.map((id) => {
-              const card = localLookup(id);
-              return (
-                <TouchableOpacity
-                  key={id}
-                  style={styles.recItem}
-                  onPress={() => router.push(`/word/${id}`)}
-                  activeOpacity={0.7}
-                >
-                  <View style={styles.recItemText}>
-                    <Text style={styles.recWord}>{id}</Text>
-                    {card && (
-                      <Text style={styles.recMeaning} numberOfLines={1}>
-                        {card.chinese_meaning}
-                      </Text>
-                    )}
-                  </View>
-                  <Text style={styles.recChevron}>›</Text>
-                </TouchableOpacity>
-              );
-            })}
-            {showCount < recIds.length && (
-              <TouchableOpacity
-                style={styles.loadMoreBtn}
-                onPress={() => setShowCount((n) => n + PAGE_SIZE)}
-              >
-                <Text style={styles.loadMoreText}>加载更多 ({recIds.length - showCount} 个)</Text>
-              </TouchableOpacity>
-            )}
-            {recIds.length === 0 && (
-              <Text style={styles.recEmpty}>
-                {studyMode.type === 'letter'
-                  ? `"${studyMode.letter?.toUpperCase()}" 下的词已全部学完 🎉`
-                  : '所有词已学完 🎉'}
-              </Text>
-            )}
-          </>
-        )}
-
-        {studyMode !== null && recIds.length === 0 && (
-          <Text style={styles.recEmpty}>
-            {studyMode.type === 'letter'
-              ? `"${studyMode.letter?.toUpperCase()}" 下的词已全部学完 🎉`
-              : '所有词已学完 🎉'}
-          </Text>
-        )}
-      </View>
 
       {/* ── Stats row (today only) ── */}
       {words.length > 0 && (
@@ -225,118 +115,6 @@ export default function TodayScreen() {
         ListFooterComponent={<View style={{ height: spacing.xxl }} />}
       />
     </SafeAreaView>
-  );
-}
-
-// ── Sub-components ────────────────────────────────────────────────────────────
-
-function ModeSelector({ onLetter, onSequential, letters }: {
-  onLetter: (letter: string) => void;
-  onSequential: () => void;
-  letters: string[];
-}) {
-  const [showLetters, setShowLetters] = useState(false);
-
-  return (
-    <View style={styles.modeSelectorWrap}>
-      <Text style={styles.modeSelectorTitle}>📚 今日学习</Text>
-      <Text style={styles.modeSelectorSub}>选择你想要的学习方式</Text>
-      <View style={styles.modeBtnRow}>
-        <TouchableOpacity
-          style={styles.modeCard}
-          onPress={() => setShowLetters((v) => !v)}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.modeCardEmoji}>🔤</Text>
-          <Text style={styles.modeCardTitle}>按字母学</Text>
-          <Text style={styles.modeCardSub}>今天只学某个字母的词</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.modeCard, { backgroundColor: colors.primaryLight }]}
-          onPress={onSequential}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.modeCardEmoji}>📋</Text>
-          <Text style={styles.modeCardTitle}>按顺序接着学</Text>
-          <Text style={styles.modeCardSub}>从词表里继续往下</Text>
-        </TouchableOpacity>
-      </View>
-      {showLetters && (
-        <LetterGrid letters={letters} onSelect={onLetter} />
-      )}
-    </View>
-  );
-}
-
-function ModeHeader({ mode, letters, recCount, onChangeLetter, onReset }: {
-  mode: StudyMode;
-  letters: string[];
-  recCount: number;
-  onChangeLetter: (letter: string) => void;
-  onReset: () => void;
-}) {
-  const [showLetterPicker, setShowLetterPicker] = useState(false);
-  const modeLabel = mode.type === 'letter'
-    ? `按字母 · ${mode.letter?.toUpperCase()}`
-    : '按顺序';
-
-  return (
-    <View>
-      <View style={styles.modeHeaderRow}>
-        <Text style={styles.modeHeaderTitle}>📚 {modeLabel}</Text>
-        <View style={styles.modeHeaderActions}>
-          {mode.type === 'letter' && (
-            <TouchableOpacity onPress={() => setShowLetterPicker((v) => !v)}>
-              <Text style={styles.modeHeaderAction}>换字母</Text>
-            </TouchableOpacity>
-          )}
-          <TouchableOpacity onPress={onReset}>
-            <Text style={styles.modeHeaderAction}>切换方式</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-      <Text style={styles.modeHeaderSub}>
-        {recCount > 0 ? `${recCount} 个词待学` : '全部学完了 🎉'}
-      </Text>
-      {showLetterPicker && mode.type === 'letter' && (
-        <LetterGrid
-          letters={letters}
-          selected={mode.letter}
-          onSelect={(l) => { onChangeLetter(l); setShowLetterPicker(false); }}
-        />
-      )}
-    </View>
-  );
-}
-
-function LetterGrid({ letters, selected, onSelect }: {
-  letters: string[];
-  selected?: string;
-  onSelect: (letter: string) => void;
-}) {
-  return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={styles.letterScroll}
-      contentContainerStyle={styles.letterScrollContent}
-    >
-      {letters.map((l) => {
-        const active = selected?.toUpperCase() === l;
-        return (
-          <TouchableOpacity
-            key={l}
-            style={[styles.letterChip, active && styles.letterChipActive]}
-            onPress={() => onSelect(l)}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.letterChipText, active && styles.letterChipTextActive]}>
-              {l}
-            </Text>
-          </TouchableOpacity>
-        );
-      })}
-    </ScrollView>
   );
 }
 
@@ -402,83 +180,6 @@ const styles = StyleSheet.create({
   reviewBtnTitle: { ...typography.titleSm, color: colors.text.inverse },
   reviewBtnSub: { ...typography.caption, color: 'rgba(255,255,255,0.75)', marginTop: 2 },
   reviewBtnChevron: { fontSize: 20, color: 'rgba(255,255,255,0.6)' },
-
-  // Study mode section
-  studySection: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    gap: spacing.sm,
-  },
-
-  // Mode selector (no mode chosen)
-  modeSelectorWrap: { gap: spacing.sm },
-  modeSelectorTitle: { ...typography.titleSm, color: colors.text.primary },
-  modeSelectorSub: { ...typography.caption, color: colors.text.tertiary },
-  modeBtnRow: { flexDirection: 'row', gap: spacing.sm },
-  modeCard: {
-    flex: 1,
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    gap: spacing.xs,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  modeCardEmoji: { fontSize: 28 },
-  modeCardTitle: { ...typography.titleSm, color: colors.text.primary, textAlign: 'center' },
-  modeCardSub: { ...typography.caption, color: colors.text.tertiary, textAlign: 'center' },
-
-  // Mode header (mode chosen)
-  modeHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  modeHeaderTitle: { ...typography.titleSm, color: colors.text.primary },
-  modeHeaderActions: { flexDirection: 'row', gap: spacing.md },
-  modeHeaderAction: { ...typography.caption, color: colors.primary },
-  modeHeaderSub: { ...typography.caption, color: colors.text.tertiary, marginTop: 2 },
-
-  // Letter grid
-  letterScroll: { marginTop: spacing.sm },
-  letterScrollContent: { gap: spacing.xs, paddingVertical: spacing.xs },
-  letterChip: {
-    width: 36, height: 36,
-    borderRadius: radius.full,
-    backgroundColor: colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  letterChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  letterChipText: { ...typography.titleSm, color: colors.text.secondary },
-  letterChipTextActive: { color: colors.text.inverse },
-
-  // Recommendation list items
-  recItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  recItemText: { flex: 1 },
-  recWord: { ...typography.titleSm, color: colors.text.primary },
-  recMeaning: { ...typography.caption, color: colors.text.tertiary, marginTop: 1 },
-  recChevron: { fontSize: 18, color: colors.text.tertiary },
-  recEmpty: { ...typography.bodyMd, color: colors.text.tertiary, textAlign: 'center', paddingVertical: spacing.md },
-
-  loadMoreBtn: {
-    alignItems: 'center',
-    paddingVertical: spacing.sm,
-    marginTop: spacing.xs,
-  },
-  loadMoreText: { ...typography.captionBold, color: colors.primary },
 
   // Stats + word list
   statsRow: { flexDirection: 'row', gap: spacing.sm },

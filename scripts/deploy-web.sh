@@ -9,7 +9,7 @@ EXPO_PUBLIC_AI_MODE=proxy \
 echo '{"rewrites":[{"source":"/(.*)","destination":"/index.html"}]}' > dist/vercel.json
 
 mkdir -p dist/.vercel
-echo '{"projectId":"prj_6fAtwumAp4zx1VlkY8U57aeMDQfJ","orgId":"team_tno530Nig8dOTSmVfn2NXgyN","projectName":"kaoyan-vocab-web"}' > dist/.vercel/project.json
+echo '{"projectId":"prj_6njEH4jtAOIs1iBQaLTKtLeo7wk2","orgId":"team_tno530Nig8dOTSmVfn2NXgyN","projectName":"kaoyan-vocab-web"}' > dist/.vercel/project.json
 
 echo "Deploying to Vercel..."
 npx vercel dist/ --prod

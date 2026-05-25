@@ -56,7 +56,6 @@ export type AllLearnedWords = Record<string, AllLearnedWordEntry>;
 export interface CheckInRecord {
   date: string;      // 'YYYY-MM-DD'
   emoji?: string;
-  photoUri?: string;
 }
 export type CheckInHistory = CheckInRecord[];
 

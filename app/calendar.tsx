@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity,
-  ScrollView, Image, Modal,
+  ScrollView, Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -112,8 +112,6 @@ export default function CalendarScreen() {
               >
                 {record?.emoji ? (
                   <Text style={styles.cellEmoji}>{record.emoji}</Text>
-                ) : record?.photoUri ? (
-                  <Text style={styles.cellEmoji}>📷</Text>
                 ) : (
                   <Text style={[
                     styles.dayNum,
@@ -159,13 +157,7 @@ export default function CalendarScreen() {
         >
           <View style={styles.modalCard}>
             <Text style={styles.modalDate}>{selectedRecord?.date}</Text>
-            {selectedRecord?.photoUri ? (
-              <Image
-                source={{ uri: selectedRecord.photoUri }}
-                style={styles.modalPhoto}
-                resizeMode="cover"
-              />
-            ) : selectedRecord?.emoji ? (
+            {selectedRecord?.emoji ? (
               <Text style={styles.modalEmoji}>{selectedRecord.emoji}</Text>
             ) : null}
             <TouchableOpacity style={styles.modalClose} onPress={() => setSelectedRecord(null)}>
@@ -235,7 +227,6 @@ const styles = StyleSheet.create({
   },
   modalDate: { ...typography.titleSm, color: colors.text.secondary },
   modalEmoji: { fontSize: 64 },
-  modalPhoto: { width: 200, height: 200, borderRadius: radius.lg },
   modalClose: {
     backgroundColor: colors.primary, borderRadius: radius.full,
     paddingHorizontal: spacing.xl, paddingVertical: spacing.sm,

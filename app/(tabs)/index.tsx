@@ -1,8 +1,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import * as ImagePicker from 'expo-image-picker';
 import { useShallow } from 'zustand/react/shallow';
 import { useVocabStore } from '../../src/store/useVocabStore';
 import { ProgressRing } from '../../src/components/ProgressRing';
@@ -87,23 +86,6 @@ export default function HomeScreen() {
   const handleEmojiCheckin = (emoji: string) => {
     checkIn({ emoji });
     setPickingEmoji(false);
-  };
-
-  const handlePhotoCheckin = async () => {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert('需要权限', '请在设置中允许访问相册');
-      return;
-    }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.8,
-    });
-    if (!result.canceled) {
-      checkIn({ photoUri: result.assets[0].uri });
-    }
   };
 
   const recentWords = todayStats.learnedWords.slice(-3).reverse();
@@ -202,11 +184,7 @@ export default function HomeScreen() {
         {/* Daily check-in */}
         {checkedIn ? (
           <View style={styles.checkedInBar}>
-            {todayCheckIn.photoUri ? (
-              <Image source={{ uri: todayCheckIn.photoUri }} style={styles.checkinPhoto} />
-            ) : (
-              <Text style={styles.checkinEmojiBig}>{todayCheckIn.emoji}</Text>
-            )}
+            <Text style={styles.checkinEmojiBig}>{todayCheckIn.emoji}</Text>
             <View style={styles.checkedInText}>
               <Text style={styles.checkedInTitle}>今日已打卡 ✓</Text>
               <Text style={styles.checkedInSub}>明天继续加油！</Text>
@@ -225,9 +203,6 @@ export default function HomeScreen() {
                     <Text style={styles.emojiBtn}>{e}</Text>
                   </TouchableOpacity>
                 ))}
-                <TouchableOpacity onPress={handlePhotoCheckin}>
-                  <Text style={styles.emojiBtn}>📷</Text>
-                </TouchableOpacity>
               </View>
             ) : (
               <TouchableOpacity
@@ -270,8 +245,6 @@ export default function HomeScreen() {
                 >
                   {record?.emoji ? (
                     <Text style={styles.calEmoji}>{record.emoji}</Text>
-                  ) : record?.photoUri ? (
-                    <Text style={styles.calEmoji}>📷</Text>
                   ) : (
                     <Text style={[styles.calDayNum, isToday && styles.calDayNumToday]}>{day}</Text>
                   )}
@@ -514,7 +487,6 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   checkinEmojiBig: { fontSize: 32 },
-  checkinPhoto: { width: 40, height: 40, borderRadius: radius.sm },
   checkedInText: { flex: 1 },
   checkedInTitle: { ...typography.titleSm, color: colors.success },
   checkedInSub: { ...typography.caption, color: colors.text.tertiary, marginTop: 2 },

@@ -44,7 +44,7 @@ interface VocabState {
   learnWord: (card: WordCard) => void;
   acknowledgeGoalCompleted: () => void;
   updateReviewState: (wordId: string, state: ReviewState) => void;
-  checkIn: (opts: { emoji?: string; photoUri?: string }) => void;
+  checkIn: (opts: { emoji?: string }) => void;
   generatePassage: () => Promise<void>;
   regeneratePassage: () => Promise<void>;
   resetToday: () => void;
@@ -274,11 +274,11 @@ export const useVocabStore = create<VocabState>((set, get) => ({
     saveTodayStats(updated);
   },
 
-  checkIn: ({ emoji, photoUri }: { emoji?: string; photoUri?: string }) => {
+  checkIn: ({ emoji }: { emoji?: string }) => {
     const { checkInHistory } = get();
     const today = todayDateKey();
     if (checkInHistory.some((r) => r.date === today)) return; // already checked in
-    const record: CheckInRecord = { date: today, emoji, photoUri };
+    const record: CheckInRecord = { date: today, emoji };
     const next = [...checkInHistory, record];
     set({ checkInHistory: next });
     saveCheckInHistory(next);

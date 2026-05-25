@@ -9,7 +9,7 @@
       },
       "env": {
         "EXPO_PUBLIC_AI_MODE": "proxy",
-        "EXPO_PUBLIC_BACKEND_URL": "https://REPLACE_WITH_YOUR_RAILWAY_URL"
+        "EXPO_PUBLIC_BACKEND_URL": "https://kaoyan-vocab-app.vercel.app"
       }
     }
   }

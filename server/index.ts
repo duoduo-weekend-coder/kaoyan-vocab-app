@@ -162,9 +162,15 @@ app.get('/health', (_req: Request, res: Response): void => {
   res.json({ status: 'ok', geminiConfigured: !!GEMINI_API_KEY });
 });
 
-app.listen(PORT, () => {
-  console.log(`Kaoyan vocab proxy running on http://localhost:${PORT}`);
-  if (!GEMINI_API_KEY) {
-    console.warn('  Warning: GEMINI_API_KEY not set — API calls will fail until configured.');
-  }
-});
+// Vercel runs this file as a serverless function and imports `default`.
+// Locally, we start the HTTP server directly.
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`Kaoyan vocab proxy running on http://localhost:${PORT}`);
+    if (!GEMINI_API_KEY) {
+      console.warn('  Warning: GEMINI_API_KEY not set — API calls will fail until configured.');
+    }
+  });
+}
+
+export default app;
